@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短剧分镜工作台｜剧本导入自动生成分镜｜即梦AI视频生成</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1677ff',
+                        blueBook: '#1976D2',
+                        blueLight: '#E3F2FD',
+                        dreamAi: '#FF7D00',
+                        dreamLight: '#FFF3E0',
+                        dark: '#1D2939',
+                        graySoft: '#F9FAFB',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        card: '0 2px 12px rgba(0,0,0,0.08)',
+                        hover: '0 4px 18px rgba(0,0,0,0.12)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height:6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .material-card { transition: all 0.24s ease; }
+        .material-card:hover { transform: translateY(-4px); box-shadow: theme('boxShadow.hover'); }
+
+        .shot-row { transition: background 0.2s; }
+        .shot-row:hover { background: #f0f7ff; }
+        .shot-row.drag-over { background: #dbeafe !important; border: 2px dashed #1976D2 !important; }
+        .shot-row.active { background: #E3F2FD !important; border-left:4px solid #1976D2; }
+
+        .bind-tag {
+            background: #1976D2;
+            color: white;
+            font-size:10px;
+            padding:2px 6px;
+            border-radius:99px;
+        }
+
+        .upload-drop-area {
+            border:2px dashed #d0d5dd;
+            transition:0.24s all;
+            border-radius:10px;
+        }
+        .upload-drop-area.active {
+            border-color:#1976D2;
+            background:#E3F2FD;
+        }
+
+        .video-preview-box {
+            aspect-ratio: 9 / 16;
+            background:#0F0F0F;
+            border-radius:12px;
+            overflow:hidden;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+        }
+
+        .btn { transition: all 0.2s ease; }
+        .scene-tab { transition: all 0.2s; padding:14px !important; font-size:15px; }
+        .scene-tab.active {
+            background: #1976D2;
+            color:white;
+            box-shadow: 0 2px 8px rgba(25,118,210,0.3);
+        }
+        .role-card{
+            border-left:4px solid #1976D2;
+        }
+        .role-card.active {
+            background: #E3F2FD !important;
+            box-shadow: 0 18px 36px rgba(15, 107, 220, 0.16) !important;
+        }
+        .module-delete-btn {
+            border: 1px solid rgba(239, 68, 68, 0.18);
+            background: rgba(239, 68, 68, 0.08);
+            transition: all 0.18s ease;
+        }
+        .module-delete-btn:hover {
+            background: rgba(239, 68, 68, 0.14);
+        }
+        .delete-scene-btn,
+        .delete-role-btn {
+            display: none !important;
+        }
+
+        :root {
+            --ink: #111827;
+            --muted: #667085;
+            --line: rgba(17, 24, 39, 0.08);
+            --panel: rgba(255, 255, 255, 0.88);
+            --panel-strong: rgba(255, 255, 255, 0.96);
+            --brand: #0f6bdc;
+            --brand-deep: #0b3d91;
+            --accent: #f59e0b;
+            --success: #12b76a;
+            --danger: #ef4444;
+            --shadow-soft: 0 18px 50px rgba(15, 23, 42, 0.10);
+            --shadow-lift: 0 24px 70px rgba(15, 23, 42, 0.16);
+        }
+
+        * { letter-spacing: 0; }
+
+        body {
+            color: var(--ink);
+            background:
+                linear-gradient(135deg, rgba(15, 107, 220, 0.10), transparent 34%),
+                linear-gradient(315deg, rgba(245, 158, 11, 0.10), transparent 32%),
+                #f4f7fb !important;
+            position: relative;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+            background-size: 28px 28px;
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent 86%);
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(15, 23, 42, 0.18);
+            border-radius: 999px;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+        }
+
+        body > header {
+            margin: 14px 14px 0;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 18px;
+            background:
+                linear-gradient(120deg, rgba(5, 22, 56, 0.96), rgba(11, 61, 145, 0.94) 48%, rgba(15, 107, 220, 0.92)) !important;
+            box-shadow: var(--shadow-soft);
+            backdrop-filter: blur(16px);
+        }
+
+        body > header h1 {
+            font-size: 22px;
+            line-height: 1.1;
+            font-weight: 800;
+        }
+
+        body > header p {
+            margin-top: 4px;
+            color: rgba(255, 255, 255, 0.72);
+        }
+
+        body > header .fa-film {
+            width: 46px;
+            height: 46px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.14);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        }
+
+        main {
+            position: relative;
+            gap: 14px !important;
+            padding: 14px !important;
+        }
+
+        main > aside,
+        main > section {
+            border: 1px solid rgba(255, 255, 255, 0.70);
+            background: var(--panel) !important;
+            border-radius: 18px !important;
+            box-shadow: var(--shadow-soft) !important;
+            backdrop-filter: blur(18px);
+        }
+
+        main > aside {
+            width: clamp(320px, 24vw, 380px) !important;
+        }
+
+        main > aside:last-child {
+            width: clamp(350px, 26vw, 420px) !important;
+        }
+
+        h2 {
+            color: #0f2652 !important;
+            font-weight: 800 !important;
+        }
+
+        h2 .fa,
+        h3 .fa {
+            color: var(--brand);
+        }
+
+        .btn,
+        button {
+            border-radius: 10px !important;
+        }
+
+        .btn {
+            border: 1px solid rgba(255, 255, 255, 0.42);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.10);
+            transform: translateZ(0);
+        }
+
+        .btn:hover,
+        button:hover {
+            transform: translateY(-1px);
+            filter: saturate(1.08);
+        }
+
+        header .btn.bg-white {
+            background: rgba(255, 255, 255, 0.92) !important;
+            color: #0b3d91 !important;
+        }
+
+        header .btn.bg-dreamAi,
+        .bg-dreamAi {
+            background: linear-gradient(135deg, #f59e0b, #f97316) !important;
+            color: #fff !important;
+        }
+
+        .scene-tab {
+            border: 1px solid var(--line) !important;
+            border-radius: 14px !important;
+            background: rgba(255, 255, 255, 0.72);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+        }
+
+        .scene-tab:hover {
+            background: #fff !important;
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.08);
+        }
+
+        .scene-tab.active {
+            background: linear-gradient(135deg, var(--brand-deep), var(--brand)) !important;
+            border-color: rgba(255, 255, 255, 0.35) !important;
+            box-shadow: 0 18px 36px rgba(15, 107, 220, 0.28) !important;
+        }
+
+        .role-card,
+        .material-card,
+        .upload-drop-area,
+        .bg-dark\/5,
+        #aiTaskQueue > div {
+            border: 1px solid var(--line) !important;
+            border-radius: 14px !important;
+            background: var(--panel-strong) !important;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+        }
+
+        .role-card {
+            border-left: 4px solid var(--brand) !important;
+        }
+
+        .material-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-lift) !important;
+        }
+
+        .upload-drop-area {
+            background:
+                linear-gradient(180deg, rgba(15, 107, 220, 0.05), rgba(255, 255, 255, 0.92)) !important;
+            color: var(--muted) !important;
+        }
+
+        .upload-drop-area.active,
+        .upload-drop-area:hover {
+            border-color: rgba(15, 107, 220, 0.45) !important;
+            background: rgba(15, 107, 220, 0.08) !important;
+        }
+
+        main > section > .p-5.border-b {
+            background:
+                linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(239, 246, 255, 0.86));
+            border-bottom: 1px solid var(--line) !important;
+        }
+
+        #currentSceneTitle {
+            color: #0b3d91 !important;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            background: #fff;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            background: #eef5ff !important;
+            box-shadow: 0 1px 0 var(--line);
+        }
+
+        th {
+            color: #344054;
+            font-size: 12px;
+            text-transform: uppercase;
+            border-color: var(--line) !important;
+        }
+
+        td {
+            border-color: rgba(17, 24, 39, 0.06) !important;
+            vertical-align: top;
+        }
+
+        .shot-row {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .shot-row:hover {
+            background: #f7fbff !important;
+        }
+
+        .shot-row.active {
+            background: #eaf4ff !important;
+            box-shadow: inset 4px 0 0 var(--brand);
+            border-left: 0 !important;
+        }
+
+        .bind-tag {
+            background: linear-gradient(135deg, var(--brand-deep), var(--brand));
+            box-shadow: 0 8px 18px rgba(15, 107, 220, 0.22);
+        }
+
+        input,
+        textarea,
+        select {
+            border: 1px solid rgba(17, 24, 39, 0.12) !important;
+            border-radius: 12px !important;
+            background: rgba(255, 255, 255, 0.92) !important;
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+        input:focus,
+        textarea:focus,
+        select:focus {
+            border-color: rgba(15, 107, 220, 0.55) !important;
+            box-shadow: 0 0 0 4px rgba(15, 107, 220, 0.12);
+            background: #fff !important;
+        }
+
+        .video-preview-box {
+            border-radius: 18px;
+            background:
+                radial-gradient(circle at 50% 18%, rgba(255,255,255,0.12), transparent 22%),
+                linear-gradient(160deg, #08111f, #0b1324 52%, #020617);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 60px rgba(2, 6, 23, 0.28);
+        }
+
+        #videoEmptyTip {
+            color: rgba(255, 255, 255, 0.58) !important;
+        }
+
+        .modal,
+        [id$="Modal"] {
+            backdrop-filter: blur(10px);
+        }
+
+        [id$="Modal"] > div {
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            border-radius: 18px !important;
+            box-shadow: var(--shadow-lift) !important;
+        }
+
+        .text-red-500,
+        .bg-red-500 {
+            color: var(--danger) !important;
+        }
+
+        .bg-red-500 {
+            background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+            color: #fff !important;
+        }
+
+        .bg-green-500 {
+            background: linear-gradient(135deg, #12b76a, #039855) !important;
+        }
+
+        @media (max-width: 1180px) {
+            body {
+                height: auto !important;
+                min-height: 100vh;
+                overflow: auto !important;
+            }
+
+            body > header,
+            main {
+                margin: 10px !important;
+            }
+
+            body > header,
+            main,
+            body > header > div:last-child {
+                flex-wrap: wrap;
+            }
+
+            main {
+                flex-direction: column;
+                overflow: visible !important;
+            }
+
+            main > aside,
+            main > aside:last-child,
+            main > section {
+                width: 100% !important;
+                max-height: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-graySoft h-screen overflow-hidden flex flex-col font-sans text-dark">
+    <!-- 顶部导航栏 -->
+    <header class="bg-gradient-to-r from-blueBook to-primary text-white px-6 py-4 flex items-center justify-between shadow-card">
+        <div class="flex items-center gap-3">
+            <i class="fa fa-film text-3xl"></i>
+            <div>
+                <h1 class="text-xl font-bold">小蓝书短剧分镜工作台</h1>
+                <p class="text-xs opacity-80">剧本导入自动分镜｜角色管理｜素材拖拽｜即梦AI视频生成</p>
+            </div>
+        </div>
+        <div class="flex gap-4 items-center">
+            <!-- 剧本导入弹窗按钮 -->
+            <button id="openScriptModalBtn" class="btn bg-white text-blueBook px-5 py-2 rounded-lg font-medium shadow hover:shadow-hover">
+                <i class="fa fa-file-text-o mr-1"></i>导入剧本文档
+            </button>
+            <button class="btn bg-white text-blueBook px-5 py-2 rounded-lg font-medium shadow hover:shadow-hover">
+                <i class="fa fa-download mr-1"></i>导出完整剧本
+            </button>
+            <button id="saveApiConfig" class="btn bg-dreamAi px-5 py-2 rounded-lg font-medium shadow hover:shadow-hover">
+                <i class="fa fa-key mr-1"></i>保存即梦API配置
+            </button>
+        </div>
+    </header>
+
+    <!-- 主体三栏布局 -->
+    <main class="flex flex-1 overflow-hidden gap-3 p-3">
+        <!-- 左侧加宽面板：分幕区(放大) + 角色人物卡片 + 素材库 -->
+        <aside class="w-[340px] bg-white rounded-xl shadow-card overflow-y-auto scrollbar-hide p-5 flex flex-col gap-6">
+            <!-- 1. 放大加宽分幕切换模块（核心放大区域） -->
+            <div>
+                <div class="flex justify-between items-center mb-4 gap-3">
+                    <h2 class="font-bold text-lg flex items-center gap-2 text-blueBook">
+                        <i class="fa fa-list-alt"></i> 剧本分幕切换
+                    </h2>
+                    <div class="flex items-center gap-2">
+                        <button id="addNewSceneBtn" class="text-sm bg-blueBook text-white px-3 py-1.5 rounded">
+                            <i class="fa fa-plus mr-1"></i>新增
+                        </button>
+                        <button id="deleteCurrentSceneBtn" class="module-delete-btn text-sm text-red-500 px-3 py-1.5 rounded">
+                            <i class="fa fa-trash-o mr-1"></i>删除
+                        </button>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-3" id="sceneTabWrap">
+                    <div class="scene-tab w-full flex items-center justify-between px-4 py-3 rounded-lg border active" data-scene="scene1">
+                        <span>第一幕：教研室提需求</span>
+                    </div>
+                    <div class="scene-tab w-full flex items-center justify-between px-4 py-3 rounded-lg border hover:bg-gray-50" data-scene="scene2">
+                        <span>第二幕：Blue白板公式讲解</span>
+                    </div>
+                    <div class="scene-tab w-full flex items-center justify-between px-4 py-3 rounded-lg border hover:bg-gray-50" data-scene="scene3">
+                        <span>第三幕：分配离谱学习方案</span>
+                    </div>
+                    <div class="scene-tab w-full flex items-center justify-between px-4 py-3 rounded-lg border hover:bg-gray-50" data-scene="scene4">
+                        <span>第四幕：做题翻车学生甩锅</span>
+                    </div>
+                    <div class="scene-tab w-full flex items-center justify-between px-4 py-3 rounded-lg border hover:bg-gray-50" data-scene="scene5">
+                        <span>第五幕：潜意识被动学习</span>
+                    </div>
+                    <div class="scene-tab w-full flex items-center justify-between px-4 py-3 rounded-lg border hover:bg-gray-50" data-scene="scene6">
+                        <span>第六幕：追加作文离谱需求</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 人物角色ABCD设定卡片区 -->
+            <div class="border-t pt-5">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="font-bold text-lg flex items-center gap-2 text-blueBook" ondblclick="window.location.href='人物管理页面.html'">
+                        <i class="fa fa-users"></i> 角色人物设定
+                    </h2>
+                    <div class="flex items-center gap-2">
+                        <button id="deleteCurrentRoleBtn" class="module-delete-btn text-sm text-red-500 px-3 py-1.5 rounded">
+                            <i class="fa fa-trash-o mr-1"></i>删除
+                        </button>
+                        <button id="addNewRoleBtn" class="text-sm bg-blueBook text-white px-2 py-1 rounded">新增角色</button>
+                    </div>
+                </div>
+                <div id="roleCardWrap" class="flex flex-col gap-3 max-h-[260px] overflow-y-auto pr-1">
+                    <!-- 角色卡片将从后端API动态加载 -->
+                    <div id="roleLoading" class="text-center py-8 text-gray-400">
+                        <i class="fa fa-spinner fa-spin text-lg"></i>
+                        <p class="mt-2">加载角色数据中...</p>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <!-- 3. 素材资源库 -->
+            <div class="mt-auto border-t pt-5">
+                <h2 class="font-bold text-lg mb-4 flex items-center gap-2 text-blueBook">
+                    <i class="fa fa-picture-o"></i> 素材资源库
+                </h2>
+                <div class="mb-5">
+                    <h3 class="text-sm text-gray-500 mb-2 font-medium">人物角色素材</h3>
+                    <div id="personUploadBox" class="upload-drop-area rounded p-4 text-center text-xs text-gray-400 mb-3 cursor-pointer">
+                        <i class="fa fa-upload text-2xl block mb-1"></i>
+                        点击/拖拽上传人物图片
+                        <input type="file" id="personFileInput" accept="image/*" multiple class="hidden">
+                    </div>
+                    <div id="personMaterialBox" class="grid grid-cols-2 gap-3"></div>
+                </div>
+                <div>
+                    <h3 class="text-sm text-gray-500 mb-2 font-medium">场景背景素材</h3>
+                    <div id="sceneUploadBox" class="upload-drop-area rounded p-4 text-center text-xs text-gray-400 mb-3 cursor-pointer">
+                        <i class="fa fa-upload text-2xl block mb-1"></i>
+                        点击/拖拽上传场景图片
+                        <input type="file" id="sceneFileInput" accept="image/*" multiple class="hidden">
+                    </div>
+                    <div id="sceneMaterialBox" class="grid grid-cols-2 gap-3">
+                        <div class="material-card border rounded-lg p-2 text-center cursor-pointer draggable relative" draggable="true" data-type="scene" data-name="小蓝书LOGO墙">
+                            <button class="delete-material-btn absolute top-1 right-1 text-red-500 hover:text-red-700 text-xs bg-white/80 rounded" title="删除此素材"><i class="fa fa-times"></i></button>
+                            <div class="w-full h-28 bg-blueLight rounded mb-2 flex items-center justify-center">
+                                <i class="fa fa-building text-3xl text-blueBook"></i>
+                            </div>
+                            <p class="text-xs truncate">小蓝书LOGO墙</p>
+                        </div>
+                        <div class="material-card border rounded-lg p-2 text-center cursor-pointer draggable relative" draggable="true" data-type="scene" data-name="教研室会议室">
+                            <button class="delete-material-btn absolute top-1 right-1 text-red-500 hover:text-red-700 text-xs bg-white/80 rounded" title="删除此素材"><i class="fa fa-times"></i></button>
+                            <div class="w-full h-28 bg-gray-100 rounded mb-2 flex items-center justify-center">
+                                <i class="fa fa-desktop text-3xl text-gray-700"></i>
+                            </div>
+                            <p class="text-xs truncate">教研室会议室</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 中间：分镜剧本编辑主面板 -->
+        <section class="flex-1 bg-white rounded-xl shadow-card overflow-hidden flex flex-col">
+            <div class="p-5 border-b flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-bold text-blueBook" id="currentSceneTitle">第一幕｜教研室提需求</h2>
+                    <p class="text-sm text-gray-400 mt-1">职场轻喜剧短剧｜拖拽左侧素材绑定镜头画面</p>
+                </div>
+                <div class="flex gap-3">
+                    <button class="btn bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 shadow" onclick="addRow()">
+                        <i class="fa fa-plus mr-1"></i>新增分镜镜头
+                    </button>
+                    <button class="btn bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 shadow" onclick="deleteSelectedShot()">
+                        <i class="fa fa-trash mr-1"></i>删除选中镜头
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="border rounded-lg overflow-hidden">
+                    <table class="w-full text-sm" style="table-layout:fixed">
+                        <thead class="bg-graySoft">
+                            <tr>
+                                <th class="p-3 border w-12 font-medium">镜号</th>
+                                <th class="p-3 border w-20 font-medium">景别</th>
+                                <th class="p-3 border font-medium text-left" style="width:30%">画面内容/绑定素材</th>
+                                <th class="p-3 border font-medium text-left" style="width:30%">台词</th>
+                                <th class="p-3 border w-[160px] font-medium text-left">音效/配乐</th>
+                                <th class="p-3 border w-[100px] font-medium">时长</th>
+                                <th class="p-3 border w-[140px] font-medium">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shotTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 右侧：即梦AI控制台（顶部视频预览 + 运镜 + 提示词 + API） -->
+        <aside class="w-[370px] bg-white rounded-xl shadow-card overflow-y-auto scrollbar-hide p-5 flex flex-col gap-5">
+            <h2 class="font-bold text-lg flex items-center gap-2 text-dreamAi">
+                <i class="fa fa-video-camera"></i> 即梦AI视频生成控制台
+            </h2>
+            <div class="bg-dark/5 rounded-xl p-3">
+                <h3 class="text-sm font-medium mb-3">竖屏视频预览窗口 9:16</h3>
+                <div class="video-preview-box mb-3 relative" id="videoPreviewBox">
+                    <div id="videoEmptyTip" class="text-gray-400 text-center">
+                        <i class="fa fa-film text-5xl block mb-3 opacity-60"></i>
+                        <p>AI生成视频后在此预览播放</p>
+                    </div>
+                    <video id="previewVideo" class="w-full h-full object-contain hidden" controls poster="">
+                        <source id="videoSource" src="" type="video/mp4">
+                    </video>
+                    <!-- 生成进度覆盖层 -->
+                    <div id="videoProgressOverlay" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center hidden">
+                        <div class="text-white text-center">
+                            <div class="w-16 h-16 border-4 border-dreamAi border-t-transparent rounded-full animate-spin mb-4"></div>
+                            <p id="progressText" class="text-sm mb-2">正在生成视频...</p>
+                            <div class="w-32 h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                                <div id="progressBar" class="h-full bg-dreamAi transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <p id="progressPercent" class="text-xs mt-2">0%</p>
+                        </div>
+                    </div>
+                </div>
+                <!-- 视频信息栏 -->
+                <div class="flex items-center justify-between text-xs text-gray-500 mb-2">
+                    <span>当前预览：<span id="currentVideoName" class="text-blueBook">无</span></span>
+                    <span id="videoDurationDisplay">-</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-gray-500">当前镜头绑定素材：</span>
+                    <img id="bindMaterialImg" class="w-16 h-16 object-cover border rounded-lg hidden">
+                </div>
+                <p class="text-xs mt-2 text-blueBook" id="bindMaterialName">未绑定场景/人物素材</p>
+            </div>
+            <div class="bg-dreamLight rounded-xl p-4">
+                <h3 class="text-sm font-medium mb-3 text-dreamAi flex items-center gap-1">
+                    <i class="fa fa-cogs"></i> 即梦API接口配置
+                </h3>
+                <div class="flex flex-col gap-3">
+                    <input id="apiHost" class="w-full border rounded-lg p-2.5 text-sm" placeholder="接口地址" value="https://api.jimengai.com/v1/video">
+                    <input id="apiKey" class="w-full border rounded-lg p-2.5 text-sm" placeholder="填入你的即梦API Key">
+                    <select id="aiModelSelect" class="w-full border rounded-lg p-2.5 text-sm">
+                        <option value="short_video">短剧短视频模型</option>
+                        <option value="cartoon">漫剧二次元动画模型</option>
+                        <option value="real">真人实拍影视模型</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <h3 class="text-sm font-medium mb-2 flex items-center gap-1">
+                    <i class="fa fa-camera"></i> 镜头运镜指令（选中镜头自动填充）
+                </h3>
+                <textarea id="cameraPrompt" class="w-full border rounded-lg p-3 text-sm h-20 resize-none" placeholder="固定全景、缓慢向前推镜、人物跟拍、左右平移、定格特写"></textarea>
+            </div>
+            <div class="flex flex-col gap-4">
+                <div>
+                    <h3 class="text-sm font-medium mb-2">正向画面提示词</h3>
+                    <textarea id="positivePrompt" class="w-full border rounded-lg p-3 text-sm h-16 resize-none" placeholder="高清1080P，明亮室内教研室，职场喜剧，柔和暖光，干净大理石背景，精致人物，流畅镜头"></textarea>
+                </div>
+                <div>
+                    <h3 class="text-sm font-medium mb-2">负面规避提示词</h3>
+                    <textarea id="negativePrompt" class="w-full border rounded-lg p-3 text-sm h-16 resize-none" placeholder="模糊、低画质、人脸畸形、水印、杂乱、昏暗、多余肢体、噪点"></textarea>
+                </div>
+            </div>
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label class="text-xs text-gray-500 font-medium">输出分辨率</label>
+                    <select id="resolutionSelect" class="w-full border rounded-lg p-2.5 text-sm mt-1">
+                        <option>1080P 竖屏9:16（抖音短剧）</option>
+                        <option>1080P 横屏16:9</option>
+                        <option>720P 竖屏9:16</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-gray-500 font-medium">镜头时长（自动读取分镜）</label>
+                    <input id="videoDuration" readonly class="w-full border rounded-lg p-2.5 text-sm bg-graySoft">
+                </div>
+            </div>
+            <div class="flex flex-col gap-3 mt-1">
+                <button id="sendSingleAiBtn" class="btn w-full bg-dreamAi text-white py-3 rounded-lg font-medium shadow hover:shadow-hover">
+                    <i class="fa fa-rocket mr-2"></i>提交当前镜头生成视频
+                </button>
+                <button id="sendAllAiBtn" class="btn w-full border border-dreamAi text-dreamAi py-2.5 rounded-lg hover:bg-dreamLight">
+                    批量生成本幕全部镜头
+                </button>
+            </div>
+            <div class="mt-auto">
+                <h3 class="text-sm font-medium mb-3 flex items-center gap-2">
+                    <i class="fa fa-tasks"></i> AI生成任务队列
+                    <span class="text-xs text-gray-400">(点击播放按钮查看视频)</span>
+                </h3>
+                <div class="flex flex-col gap-2 max-h-[200px] overflow-y-auto border rounded-lg p-3" id="aiTaskQueue">
+                    <div class="border rounded p-2.5" 
+                         data-shot-id="0" data-video-url="https://www.w3schools.com/html/mov_bbb.mp4" data-status="completed">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs">镜号0 - LOGO片头</span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs bg-green-100 text-green-600 px-2 rounded-full">已完成</span>
+                                <button class="video-play-btn text-blueBook hover:text-primary transition-colors" 
+                                        title="点击查看视频">
+                                    <i class="fa fa-play-circle-o"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                            <div class="h-full bg-green-500" style="width: 100%"></div>
+                        </div>
+                    </div>
+                    <div class="border rounded p-2.5" data-shot-id="1" data-status="pending">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs">镜号1 - 推门特写</span>
+                            <span class="text-xs bg-yellow-100 text-yellow-600 px-2 rounded-full">排队中</span>
+                        </div>
+                        <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                            <div class="h-full bg-yellow-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="border rounded p-2.5" data-shot-id="2" data-status="waiting">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs">镜号2 - 走廊跟拍</span>
+                            <span class="text-xs bg-gray-100 text-gray-500 px-2 rounded-full">待生成</span>
+                        </div>
+                        <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                            <div class="h-full bg-gray-400" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- 弹窗1：剧本导入弹窗（上传文档/粘贴文本自动生成分镜） -->
+    <div id="scriptImportModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white w-[680px] rounded-xl shadow-2xl p-6 flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-xl text-blueBook">导入剧本自动生成分镜</h3>
+                <button onclick="closeScriptModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa fa-times"></i></button>
+            </div>
+            <div class="upload-drop-area p-5 text-center cursor-pointer" id="scriptUploadBox">
+                <i class="fa fa-file-text text-4xl text-blueBook block mb-2"></i>
+                <p class="font-medium">拖拽TXT剧本文件到此 或 点击上传</p>
+                <p class="text-xs text-gray-400 mt-1">支持文本剧本，自动识别「第X幕、镜号、画面、人物台词」</p>
+                <input type="file" id="scriptFileInput" accept=".txt" class="hidden">
+            </div>
+            <div>
+                <label class="text-sm font-medium">或直接粘贴完整剧本文本</label>
+                <textarea id="scriptTextarea" class="w-full border rounded-lg p-3 h-[220px] resize-none mt-2" placeholder="示例格式：
+第一幕
+镜号0 全景 【片头外景】大理石背景墙小蓝书LOGO，玻璃大门
+无台词 6s 固定全景镜头
+
+镜号6 中近景
+学生甲方：老师，我提一个很简单的需求。
+4s 人物中近景跟拍"></textarea>
+            </div>
+            <div class="flex gap-3 items-center">
+                <span class="text-sm">导入至目标分幕：</span>
+                <select id="importTargetScene" class="border rounded-lg p-2 flex-1">
+                    <option value="scene1">第一幕</option>
+                    <option value="scene2">第二幕</option>
+                    <option value="scene3">第三幕</option>
+                    <option value="scene4">第四幕</option>
+                    <option value="scene5">第五幕</option>
+                    <option value="scene6">第六幕</option>
+                </select>
+            </div>
+            <div class="flex justify-end gap-3 mt-2">
+                <button onclick="closeScriptModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50">取消</button>
+                <button onclick="parseScriptToShot()" class="px-4 py-2 bg-blueBook text-white rounded-lg hover:bg-primary">解析剧本自动生成分镜</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗2：新增角色卡片弹窗 -->
+    <div id="addRoleModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white w-[480px] rounded-xl shadow-2xl p-6 flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-lg text-blueBook">新增角色人物设定</h3>
+                <button onclick="closeRoleModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa fa-times"></i></button>
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">角色标识（A/B/C/D/自定义）</label>
+                <input id="newRoleCode" class="w-full border rounded-lg p-2 mt-1" placeholder="如 E、F">
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">角色名称</label>
+                <input id="newRoleName" class="w-full border rounded-lg p-2 mt-1" placeholder="角色全名">
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">角色简介设定</label>
+                <textarea id="newRoleDesc" class="w-full border rounded-lg p-2 h-20 resize-none mt-1" placeholder="描述人物性格、身份、定位"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 mt-2">
+                <button onclick="closeRoleModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50">取消</button>
+                <button onclick="saveNewRole()" class="px-4 py-2 bg-blueBook text-white rounded-lg hover:bg-primary">保存角色卡片</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗3：分镜编辑弹窗 -->
+    <div id="editShotModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white w-[600px] rounded-xl shadow-2xl p-6 flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-lg text-blueBook">编辑分镜镜头</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fa fa-times"></i></button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-sm text-gray-500">景别</label>
+                    <input id="editSceneType" class="w-full border rounded-lg p-2 mt-1">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-500">时长</label>
+                    <input id="editTime" class="w-full border rounded-lg p-2 mt-1">
+                </div>
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">画面内容描述</label>
+                <textarea id="editContent" class="w-full border rounded-lg p-2 mt-1 h-24 resize-none"></textarea>
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">台词</label>
+                <textarea id="editDialog" class="w-full border rounded-lg p-2 mt-1 h-16 resize-none"></textarea>
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">音效/配乐</label>
+                <textarea id="editAudio" class="w-full border rounded-lg p-2 mt-1 h-16 resize-none"></textarea>
+            </div>
+            <div>
+                <label class="text-sm text-gray-500">运镜指令</label>
+                <textarea id="editCamera" class="w-full border rounded-lg p-2 mt-1 h-16 resize-none"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 mt-2">
+                <button onclick="closeModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50">取消</button>
+                <button onclick="saveEditShot()" class="px-4 py-2 bg-blueBook text-white rounded-lg hover:bg-primary">保存修改</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全部分幕完整分镜数据
+        const sceneAllData = {
+            scene1: {
+                title: "第一幕｜教研室提需求（总时长60s）",
+                shots: [
+                    {id:0,scene:"全景",content:"【片头外景】大理石背景墙，白色立体大字「小蓝书 XIAO LAN SHU」，墙面干净明亮，玻璃大门在画面左侧。",dialog:"",audio:"轻柔商务BGM前奏、环境底噪",time:"6s",bindMaterial:null,camera:"固定全景镜头，缓慢推近LOGO墙"},
+                    {id:1,scene:"特写",content:"玻璃门把手特写，一只手握住把手向内推开，室内暖光透出。",dialog:"",audio:"清脆推门“咔哒”声，BGM压低",time:"3s",bindMaterial:null,camera:"门把手特写，向内推镜"},
+                    {id:2,scene:"跟拍中景",content:"镜头跟随推门视角向内走，穿过前厅走廊，远处露出会议室门缝。",dialog:"",audio:"BGM恢复轻快职场节奏",time:"6s",bindMaterial:null,camera:"第一视角向前跟拍镜头"},
+                    {id:3,scene:"会议室全景",content:"切室内，整洁教研室会议室。桌面铺满专升本英语教材、笔记本电脑、白板；Blue坐中间主位，谭云、Allure分坐两侧，三人低头翻看教研资料，姿态对标互联网项目评审。",dialog:"",audio:"键盘敲击轻响",time:"5s",bindMaterial:null,camera:"会议室固定全景，轻微平移"},
+                    {id:4,scene:"中景",content:"三人同时抬头对视，整理纸笔准备开会，氛围严肃专业。",dialog:"",audio:"笔尖摩擦声",time:"3s",bindMaterial:null,camera:"中景微推镜头"},
+                    {id:5,scene:"会议室门特写",content:"会议室房门被从外推开，光线涌入打断三人。",dialog:"",audio:"二次推门声，BGM短暂静音1秒",time:"2s",bindMaterial:null,camera:"房门特写推镜"},
+                    {id:6,scene:"中近景",content:"学生甲方随意踱步走进会议室，站姿松弛，毫无拘谨感。",dialog:"学生甲方：老师，我提一个很简单的需求。",audio:"BGM恢复正常音量",time:"4s",bindMaterial:null,camera:"人物中近景跟拍"},
+                    {id:7,scene:"近景",content:"Allure抬眼看向学生，手放在键盘上，做好记录准备。",dialog:"Allure：你说。",audio:"打字预备轻响",time:"3s",bindMaterial:null,camera:"人物近景固定镜头"},
+                    {id:8,scene:"近景",content:"学生仰头，一脸理所当然的摆烂神态。",dialog:"学生甲方：我不想背单词，不想学语法，不想刷题。",audio:"BGM切换俏皮轻快变奏",time:"5s",bindMaterial:null,camera:"人物近景微仰拍"},
+                    {id:9,scene:"近景",content:"谭云身体前倾，眼神疑惑，试探追问。",dialog:"谭云：那你想……",audio:"无音效",time:"3s",bindMaterial:null,camera:"近景固定镜头"},
+                    {id:10,scene:"特写+怼脸",content:"学生表情认真，抛出核心离谱要求。",dialog:"学生甲方：我想专升本英语考90。",audio:"喜剧笑点重鼓点音效",time:"4s",bindMaterial:null,camera:"怼脸特写定格镜头"},
+                    {id:11,scene:"定格特写",content:"【名场面】谭云瞬间僵住，双眼放空瞳孔地震，身体一动不动呆滞住。",dialog:"",audio:"BGM完全骤停，空白安静音效",time:"3s",bindMaterial:null,camera:"面部特写静止定格"},
+                    {id:12,scene:"侧拍中景",content:"Allure面无表情低头敲键盘，电脑屏幕同步逐条弹出需求文字。",dialog:"Allure（边打边轻声念）：需求一：不背单词。需求二：不学语法。需求三：不刷题。最终目标：英语90。",audio:"密集连续键盘敲击声",time:"6s",bindMaterial:null,camera:"侧面横向平移镜头"},
+                    {id:13,scene:"近景",content:"谭云苦笑，满脸无奈吐槽。",dialog:"谭云：这不就是……什么都不做，但要满分吗？",audio:"BGM缓慢回升音量",time:"4s",bindMaterial:null,camera:"近景固定镜头"},
+                    {id:14,scene:"近景",content:"学生坦然点头，十分认可对方总结。",dialog:"学生甲方：对。你总结能力还挺强。",audio:"俏皮短促轻笑音效",time:"3s",bindMaterial:null,camera:"人物近景轻微推镜"},
+                ]
+            },
+            scene2: {title:"第二幕｜Blue白板公式讲解",shots:[]},
+            scene3: {title:"第三幕｜分配离谱学习方案",shots:[]},
+            scene4: {title:"第四幕｜做题翻车学生甩锅",shots:[]},
+            scene5: {title:"第五幕｜潜意识被动学习",shots:[]},
+            scene6: {title:"第六幕｜追加作文离谱需求",shots:[]},
+        };
+
+        let currentSceneKey = "scene1";
+        let shotData = sceneAllData.scene1.shots;
+        let currentSelectShot = null;
+        let selectedRoleCard = null;
+        let editTargetIndex = null;
+
+        // DOM缓存
+        const tableDom = document.getElementById('shotTable');
+        const sceneTitleDom = document.getElementById('currentSceneTitle');
+        const previewVideo = document.getElementById('previewVideo');
+        const videoEmptyTip = document.getElementById('videoEmptyTip');
+        const cameraPromptInput = document.getElementById('cameraPrompt');
+        const durationInput = document.getElementById('videoDuration');
+        const bindMaterialImg = document.getElementById('bindMaterialImg');
+        const bindMaterialNameText = document.getElementById('bindMaterialName');
+        const editModal = document.getElementById('editShotModal');
+
+        // 分幕切换
+        document.querySelectorAll('.scene-tab').forEach(tab=>{
+            tab.addEventListener('click',()=>switchScene(tab.dataset.scene));
+        });
+        document.getElementById('deleteCurrentSceneBtn').addEventListener('click',()=>deleteScene(currentSceneKey));
+        function switchScene(sceneKey){
+            document.querySelectorAll('.scene-tab').forEach(tab=>{
+                tab.classList.remove('active');
+                if(tab.dataset.scene === sceneKey) tab.classList.add('active');
+            })
+            currentSceneKey = sceneKey;
+            shotData = sceneAllData[sceneKey].shots;
+            sceneTitleDom.innerText = sceneAllData[sceneKey].title;
+            renderTable();
+            resetRightPanel();
+        }
+        function resetRightPanel(){
+            currentSelectShot = null;
+            cameraPromptInput.value = "";
+            durationInput.value = "";
+            bindMaterialNameText.innerText = "未绑定场景/人物素材";
+            bindMaterialImg.classList.add('hidden');
+            previewVideo.classList.add('hidden');
+            videoEmptyTip.classList.remove('hidden');
+        }
+
+        // 删除分幕
+        function deleteScene(sceneKey){
+            if(Object.keys(sceneAllData).length <= 1){
+                alert("至少保留一个分幕！");
+                return;
+            }
+            const sceneTitle = sceneAllData[sceneKey].title;
+            if(!confirm(`确定要删除「${sceneTitle}」吗？删除后该幕所有分镜将被清除。`)){
+                return;
+            }
+            delete sceneAllData[sceneKey];
+            const sceneTabWrap = document.getElementById('sceneTabWrap');
+            const tabToRemove = sceneTabWrap.querySelector(`[data-scene="${sceneKey}"]`);
+            if(tabToRemove) tabToRemove.remove();
+            if(currentSceneKey === sceneKey){
+                const remainingScenes = Object.keys(sceneAllData);
+                if(remainingScenes.length > 0){
+                    switchScene(remainingScenes[0]);
+                }
+            }
+        }
+
+        // 删除角色
+        document.querySelectorAll('.delete-role-btn').forEach(btn=>{
+            btn.addEventListener('click',(e)=>{
+                e.stopPropagation();
+                const card = btn.closest('.role-card');
+                const roleName = card.querySelector('.font-medium').textContent;
+                if(!confirm(`确定要删除角色「${roleName}」吗？`)) return;
+                card.remove();
+            });
+        });
+
+        // 删除素材
+        function selectRoleCard(card){
+            document.querySelectorAll('.role-card').forEach(item=>item.classList.remove('active'));
+            selectedRoleCard = card;
+            card.classList.add('active');
+        }
+        function initRoleCardSelection(){
+            document.querySelectorAll('.role-card').forEach(card=>{
+                if(card.dataset.selectBound === "true") return;
+                card.dataset.selectBound = "true";
+                card.addEventListener('click',()=>selectRoleCard(card));
+            });
+            if(!selectedRoleCard){
+                const firstRole = document.querySelector('.role-card');
+                if(firstRole) selectRoleCard(firstRole);
+            }
+        }
+        document.getElementById('deleteCurrentRoleBtn').addEventListener('click',()=>{
+            if(!selectedRoleCard || !document.body.contains(selectedRoleCard)){
+                selectedRoleCard = document.querySelector('.role-card.active') || document.querySelector('.role-card');
+            }
+            if(!selectedRoleCard){
+                alert("è¯·å…ˆæ·»åŠ æˆ–é€‰ä¸­ä¸€ä¸ªè§’è‰²ï¼");
+                return;
+            }
+            const roleName = selectedRoleCard.querySelector('.font-medium').textContent;
+            if(!confirm(`ç¡®å®šè¦åˆ é™¤è§’è‰²ã€Œ${roleName}ã€å—ï¼Ÿ`)) return;
+            const nextRole = selectedRoleCard.nextElementSibling || selectedRoleCard.previousElementSibling;
+            selectedRoleCard.remove();
+            selectedRoleCard = null;
+            if(nextRole) selectRoleCard(nextRole);
+        });
+
+        function initMaterialDelete(){
+            document.querySelectorAll('.delete-material-btn').forEach(btn=>{
+                btn.addEventListener('click',(e)=>{
+                    e.stopPropagation();
+                    const card = btn.closest('.material-card');
+                    const matName = card.dataset.name;
+                    if(!confirm(`确定要删除素材「${matName}」吗？`)) return;
+                    card.remove();
+                });
+            });
+        }
+
+        // 删除选中镜头
+        function deleteSelectedShot(){
+            if(!currentSelectShot){
+                alert("请先选中要删除的镜头！");
+                return;
+            }
+            if(!confirm(`确定要删除镜号${currentSelectShot.id}吗？`)) return;
+            const index = shotData.findIndex(s => s.id === currentSelectShot.id);
+            if(index !== -1){
+                shotData.splice(index, 1);
+                shotData.forEach((s, i) => s.id = i);
+                renderTable();
+                resetRightPanel();
+                alert("镜头已删除！");
+            }
+        }
+
+        // 渲染分镜表格
+        function renderTable(){
+            tableDom.innerHTML = "";
+            shotData.forEach((item,index)=>{
+                const tr = document.createElement('tr');
+                tr.className = "shot-row border-b";
+                tr.dataset.index = index;
+                let bindHtml = "";
+                if(item.bindMaterial){
+                    bindHtml = `<span class="bind-tag ml-2">已绑定：${item.bindMaterial.name}</span>`;
+                }
+                tr.innerHTML = `
+                    <td class="p-3 border text-center">${item.id}</td>
+                    <td class="p-3 border text-center">${item.scene}</td>
+                    <td class="p-3 border text-left">${item.content} ${bindHtml}</td>
+                    <td class="p-3 border text-left">${item.dialog}</td>
+                    <td class="p-3 border">${item.audio}</td>
+                    <td class="p-3 border text-center">${item.time}</td>
+                    <td class="p-3 border text-center">
+                        <button class="text-blueBook text-xs mr-3 shot-edit-btn"><i class="fa fa-pencil"></i> 编辑</button>
+                        <button class="text-dreamAi text-xs shot-send-ai-btn"><i class="fa fa-play"></i> 推送AI</button>
+                    </td>
+                `;
+                tr.addEventListener('dragover',e=>{e.preventDefault();tr.classList.add('drag-over')});
+                tr.addEventListener('dragleave',()=>tr.classList.remove('drag-over'));
+                tr.addEventListener('drop',e=>{
+                    e.preventDefault();
+                    tr.classList.remove('drag-over');
+                    const matStr = e.dataTransfer.getData('material');
+                    if(!matStr) return;
+                    const mat = JSON.parse(matStr);
+                    shotData[index].bindMaterial = mat;
+                    renderTable();
+                })
+                tr.addEventListener('click',(e)=>{
+                    if(!e.target.classList.contains('shot-edit-btn') && !e.target.classList.contains('shot-send-ai-btn')){
+                        document.querySelectorAll('.shot-row').forEach(r=>r.classList.remove('active'));
+                        tr.classList.add('active');
+                        currentSelectShot = shotData[index];
+                        syncShotToRightPanel();
+                    }
+                })
+                tr.querySelector('.shot-edit-btn').addEventListener('click',()=>openEditModal(index));
+                tr.querySelector('.shot-send-ai-btn').addEventListener('click',()=>{
+                    document.querySelectorAll('.shot-row').forEach(r=>r.classList.remove('active'));
+                    tr.classList.add('active');
+                    currentSelectShot = shotData[index];
+                    syncShotToRightPanel();
+                    sendSingleShotToDreamApi();
+                })
+                tableDom.appendChild(tr);
+            })
+            initMaterialDrag();
+        }
+
+        // 分镜编辑弹窗
+        function openEditModal(index){
+            editTargetIndex = index;
+            const shot = shotData[index];
+            document.getElementById('editSceneType').value = shot.scene;
+            document.getElementById('editTime').value = shot.time;
+            document.getElementById('editContent').value = shot.content;
+            document.getElementById('editDialog').value = shot.dialog;
+            document.getElementById('editAudio').value = shot.audio;
+            document.getElementById('editCamera').value = shot.camera || "";
+            editModal.classList.remove('hidden');
+            editModal.style.display = "flex";
+        }
+        function closeModal(){
+            editModal.classList.add('hidden');
+            editModal.style.display = "none";
+            editTargetIndex = null;
+        }
+        function saveEditShot(){
+            if(editTargetIndex === null) return;
+            shotData[editTargetIndex].scene = document.getElementById('editSceneType').value;
+            shotData[editTargetIndex].time = document.getElementById('editTime').value;
+            shotData[editTargetIndex].content = document.getElementById('editContent').value;
+            shotData[editTargetIndex].dialog = document.getElementById('editDialog').value;
+            shotData[editTargetIndex].audio = document.getElementById('editAudio').value;
+            shotData[editTargetIndex].camera = document.getElementById('editCamera').value;
+            renderTable();
+            closeModal();
+            alert("分镜修改已保存！");
+        }
+
+        // 选中镜头同步右侧面板
+        function syncShotToRightPanel(){
+            if(!currentSelectShot) return;
+            cameraPromptInput.value = currentSelectShot.camera || "";
+            durationInput.value = currentSelectShot.time;
+            if(currentSelectShot.bindMaterial){
+                bindMaterialNameText.innerText = "已绑定素材：" + currentSelectShot.bindMaterial.name;
+                bindMaterialImg.classList.remove('hidden');
+            }else{
+                bindMaterialNameText.innerText = "未绑定场景/人物素材";
+                bindMaterialImg.classList.add('hidden');
+            }
+            previewVideo.classList.add('hidden');
+            videoEmptyTip.classList.remove('hidden');
+            previewVideo.src = "";
+        }
+
+        // 素材拖拽初始化
+        function initMaterialDrag(){
+            document.querySelectorAll('.draggable').forEach(card=>{
+                card.addEventListener('dragstart',e=>{
+                    const matInfo = {name:card.dataset.name,type:card.dataset.type};
+                    e.dataTransfer.setData('material',JSON.stringify(matInfo));
+                })
+            })
+        }
+
+        // 新增空分镜
+        function addRow(){
+            const newId = shotData.length;
+            shotData.push({
+                id:newId,scene:"近景",content:"补充画面描述",dialog:"",audio:"",time:"2s",bindMaterial:null,camera:"固定近景镜头"
+            })
+            renderTable();
+        }
+
+        // 即梦API提交逻辑
+        function sendSingleShotToDreamApi(){
+            if(!currentSelectShot){
+                alert("请先点击选中一条分镜镜头！");
+                return;
+            }
+            const apiHost = document.getElementById('apiHost').value;
+            const apiKey = document.getElementById('apiKey').value;
+            const model = document.getElementById('aiModelSelect').value;
+            const res = document.getElementById('resolutionSelect').value;
+            const posPrompt = document.getElementById('positivePrompt').value;
+            const negPrompt = document.getElementById('negativePrompt').value;
+            const cameraText = cameraPromptInput.value;
+            if(!apiKey){
+                alert("请先填写你的即梦AI API Key！");
+                return;
+            }
+            const requestBody = {
+                model: model,
+                resolution: res,
+                duration: currentSelectShot.time,
+                positive_prompt: posPrompt,
+                negative_prompt: negPrompt,
+                camera_instruction: cameraText,
+                scene_desc: currentSelectShot.content,
+                shot_id: currentSelectShot.id,
+                bind_material: currentSelectShot.bindMaterial || null,
+                audio_script: currentSelectShot.audio,
+                dialogue: currentSelectShot.dialog
+            };
+            console.log("即梦AI接口地址：", apiHost);
+            console.log("提交参数JSON：", requestBody);
+            alert(`已向即梦AI提交【${sceneAllData[currentSceneKey].title}】镜号${currentSelectShot.id}生成任务\nF12控制台查看完整API请求参数`);
+            addAiTask(currentSelectShot.id);
+        }
+        document.getElementById('sendAllAiBtn').addEventListener('click',()=>{
+            const apiKey = document.getElementById('apiKey').value;
+            if(!apiKey){
+                alert("请先填写你的即梦AI API Key！");
+                return;
+            }
+            alert(`批量提交【${sceneAllData[currentSceneKey].title}】共${shotData.length}条镜头至即梦AI队列`);
+            shotData.forEach(s=>addAiTask(s.id));
+        })
+        document.getElementById('sendSingleAiBtn').addEventListener('click', sendSingleShotToDreamApi);
+        document.getElementById('saveApiConfig').addEventListener('click',()=>{
+            const host = document.getElementById('apiHost').value;
+            const key = document.getElementById('apiKey').value;
+            const model = document.getElementById('aiModelSelect').value;
+            localStorage.setItem("jimeng_api_config", JSON.stringify({host,key,model}));
+            alert("即梦AI接口配置已保存至本地浏览器，刷新页面不丢失");
+        })
+        function addAiTask(shotId){
+            const queue = document.getElementById('aiTaskQueue');
+            const item = document.createElement('div');
+            item.className = "border rounded p-2.5";
+            item.dataset.shotId = shotId;
+            item.dataset.status = "pending";
+            item.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs">镜号${shotId} - 新生成任务</span>
+                    <span class="text-xs bg-yellow-100 text-yellow-600 px-2 rounded-full">排队中</span>
+                </div>
+                <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                    <div class="h-full bg-yellow-500" style="width: 0%"></div>
+                </div>
+            `;
+            queue.appendChild(item);
+            queue.scrollTop = queue.scrollHeight;
+            
+            // 模拟视频生成过程
+            simulateVideoGeneration(shotId, item);
+        }
+        
+        // 模拟视频生成过程
+        function simulateVideoGeneration(shotId, taskItem) {
+            // 显示进度覆盖层
+            showProgressOverlay();
+            
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(progressInterval);
+                    
+                    // 模拟生成完成
+                    setTimeout(() => {
+                        // 更新任务队列状态
+                        taskItem.dataset.status = "completed";
+                        taskItem.innerHTML = `
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs">镜号${shotId} - 新生成任务</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs bg-green-100 text-green-600 px-2 rounded-full">已完成</span>
+                                    <button class="video-play-btn text-blueBook hover:text-primary transition-colors" title="点击查看视频">
+                                        <i class="fa fa-play-circle-o"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                                <div class="h-full bg-green-500" style="width: 100%"></div>
+                            </div>
+                        `;
+                        
+                        // 模拟视频URL（实际应从API获取）
+                        const mockVideoUrl = `https://www.w3schools.com/html/mov_bbb.mp4`;
+                        taskItem.dataset.videoUrl = mockVideoUrl;
+                        
+                        // 隐藏进度覆盖层并显示视频
+                        hideProgressOverlay();
+                        showVideoPreview(mockVideoUrl, `镜号${shotId} - 新生成任务`);
+                        
+                        // 添加点击事件预览视频
+                        taskItem.addEventListener('click', () => {
+                            showVideoPreview(mockVideoUrl, `镜号${shotId} - 新生成任务`);
+                        });
+                    }, 500);
+                }
+                
+                // 更新进度条
+                updateProgress(progress);
+                
+            }, 300);
+        }
+        
+        // 显示进度覆盖层
+        function showProgressOverlay() {
+            document.getElementById('videoProgressOverlay').classList.remove('hidden');
+            document.getElementById('videoProgressOverlay').classList.add('flex');
+            document.getElementById('videoEmptyTip').classList.add('hidden');
+            document.getElementById('previewVideo').classList.add('hidden');
+        }
+        
+        // 隐藏进度覆盖层
+        function hideProgressOverlay() {
+            document.getElementById('videoProgressOverlay').classList.add('hidden');
+            document.getElementById('videoProgressOverlay').classList.remove('flex');
+        }
+        
+        // 更新进度
+        function updateProgress(percent) {
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+            const progressPercent = document.getElementById('progressPercent');
+            
+            const clampedPercent = Math.min(percent, 100);
+            progressBar.style.width = `${clampedPercent}%`;
+            progressPercent.textContent = `${Math.round(clampedPercent)}%`;
+            
+            if (clampedPercent < 30) {
+                progressText.textContent = "正在分析镜头参数...";
+            } else if (clampedPercent < 60) {
+                progressText.textContent = "AI正在生成视频...";
+            } else if (clampedPercent < 90) {
+                progressText.textContent = "视频渲染中...";
+            } else {
+                progressText.textContent = "处理完成，准备预览...";
+            }
+        }
+        
+        // 显示视频预览
+        function showVideoPreview(videoUrl, videoName) {
+            const video = document.getElementById('previewVideo');
+            const videoSource = document.getElementById('videoSource');
+            const videoEmptyTip = document.getElementById('videoEmptyTip');
+            
+            videoSource.src = videoUrl;
+            video.load();
+            
+            videoEmptyTip.classList.add('hidden');
+            video.classList.remove('hidden');
+            
+            // 更新视频信息
+            document.getElementById('currentVideoName').textContent = videoName;
+            
+            // 监听视频加载完成获取时长
+            video.onloadedmetadata = function() {
+                const duration = video.duration;
+                const minutes = Math.floor(duration / 60);
+                const seconds = Math.floor(duration % 60);
+                document.getElementById('videoDurationDisplay').textContent = 
+                    `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            };
+        }
+
+        // ========== 剧本导入解析核心逻辑 ==========
+        const scriptModal = document.getElementById('scriptImportModal');
+        const scriptUploadBox = document.getElementById('scriptUploadBox');
+        const scriptFileInput = document.getElementById('scriptFileInput');
+        function openScriptModal(){
+            scriptModal.classList.remove('hidden');
+            scriptModal.style.display = "flex";
+        }
+        function closeScriptModal(){
+            scriptModal.classList.add('hidden');
+            scriptModal.style.display = "none";
+        }
+        document.getElementById('openScriptModalBtn').addEventListener('click', openScriptModal);
+        scriptUploadBox.addEventListener('click',()=>scriptFileInput.click());
+        scriptUploadBox.addEventListener('dragover',e=>{e.preventDefault();scriptUploadBox.classList.add('active')});
+        scriptUploadBox.addEventListener('dragleave',()=>scriptUploadBox.classList.remove('active'));
+        scriptUploadBox.addEventListener('drop',e=>{
+            e.preventDefault();
+            scriptUploadBox.classList.remove('active');
+            const file = e.dataTransfer.files[0];
+            if(file && file.name.endsWith('.txt')){
+                const reader = new FileReader();
+                reader.onload = ev=>document.getElementById('scriptTextarea').value = ev.target.result;
+                reader.readAsText(file);
+            }
+        })
+        scriptFileInput.addEventListener('change',()=>{
+            const file = scriptFileInput.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = e=>document.getElementById('scriptTextarea').value = e.target.result;
+            reader.readAsText(file);
+        })
+        // 解析剧本文本自动生成镜头
+        function parseScriptToShot(){
+            const text = document.getElementById('scriptTextarea').value.trim();
+            const targetScene = document.getElementById('importTargetScene').value;
+            if(!text){
+                alert("请粘贴剧本文本或上传TXT文档！");
+                return;
+            }
+            const lines = text.split(/\r?\n/).filter(l=>l.trim()!="");
+            const newShots = [];
+            let tempShot = null;
+            let autoId = sceneAllData[targetScene].shots.length;
+            for(let line of lines){
+                const trimLine = line.trim();
+                // 匹配镜号开头行
+                if(/^镜号(\d+)/.test(trimLine)){
+                    if(tempShot) newShots.push(tempShot);
+                    const match = trimLine.match(/^镜号(\d+)\s*([^\d]+?)(\d+s)?/);
+                    const jh = autoId++;
+                    let jb = "近景";
+                    let hms = "2s";
+                    let hmDesc = "";
+                    if(match){
+                        jb = match[2]?.trim() || "近景";
+                        hms = match[3]?.trim() || "2s";
+                        hmDesc = match.input.replace(/^镜号\d+\s*/,"").replace(/\d+s$/,"").trim();
+                    }
+                    tempShot = {
+                        id:jh,scene:jb,content:hmDesc,dialog:"",audio:"",time:hms,bindMaterial:null,camera:"固定镜头"
+                    }
+                }else if(tempShot){
+                    // 人物台词匹配
+                    if(/^.+：/.test(trimLine)){
+                        tempShot.dialog = trimLine;
+                    }else if(/\d+s/.test(trimLine)){
+                        tempShot.time = trimLine.match(/\d+s/)[0];
+                        const camText = trimLine.replace(/\d+s/,"").trim();
+                        if(camText) tempShot.camera = camText;
+                    }else{
+                        tempShot.content += " "+trimLine;
+                    }
+                }
+            }
+            if(tempShot) newShots.push(tempShot);
+            if(newShots.length === 0){
+                alert("未识别到有效镜号剧本内容，请检查格式！");
+                return;
+            }
+            // 合并至目标分幕
+            sceneAllData[targetScene].shots = [...sceneAllData[targetScene].shots, ...newShots];
+            switchScene(targetScene);
+            closeScriptModal();
+            document.getElementById('scriptTextarea').value = "";
+            alert(`解析完成，自动生成${newShots.length}条分镜，已导入至对应分幕！`);
+        }
+
+        // ========== 新增角色卡片逻辑 ==========
+        const roleModal = document.getElementById('addRoleModal');
+        function openRoleModal(){
+            roleModal.classList.remove('hidden');
+            roleModal.style.display = "flex";
+        }
+        function closeRoleModal(){
+            roleModal.classList.add('hidden');
+            roleModal.style.display = "none";
+            document.getElementById('newRoleCode').value = "";
+            document.getElementById('newRoleName').value = "";
+            document.getElementById('newRoleDesc').value = "";
+        }
+        document.getElementById('addNewRoleBtn').addEventListener('click', openRoleModal);
+        function saveNewRole(){
+            const code = document.getElementById('newRoleCode').value.trim();
+            const name = document.getElementById('newRoleName').value.trim();
+            const desc = document.getElementById('newRoleDesc').value.trim();
+            if(!code || !name || !desc){
+                alert("角色标识、名称、简介不能为空！");
+                return;
+            }
+            const wrap = document.getElementById('roleCardWrap');
+            const colorMap = {
+                A:"#1976D2",B:"#6B7280",C:"#9CA3AF",D:"#F59E0B",E:"#10B981",F:"#EC4899"
+            }
+            const bgColor = colorMap[code] || "#666";
+            const card = document.createElement('div');
+            card.className = "role-card border rounded-lg p-3 bg-gray-50";
+            card.innerHTML = `
+                <div class="flex gap-3 items-center">
+                    <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg text-white" style="background:${bgColor}">${code}</div>
+                    <div class="flex-1">
+                        <p class="font-medium">${name}</p>
+                        <p class="text-xs text-gray-600">${desc}</p>
+                    </div>
+                    <button class="delete-role-btn text-red-500 hover:text-red-700 text-sm" title="删除此角色"><i class="fa fa-trash-o"></i></button>
+                </div>
+            `;
+            card.querySelector('.delete-role-btn').addEventListener('click',(e)=>{
+                e.stopPropagation();
+                if(!confirm(`确定要删除角色「${name}」吗？`)) return;
+                card.remove();
+            });
+            card.querySelector('.delete-role-btn')?.remove();
+            wrap.appendChild(card);
+            initRoleCardSelection();
+            selectRoleCard(card);
+            closeRoleModal();
+        }
+
+        // ========== 本地图片上传逻辑 ==========
+        const personUploadBox = document.getElementById('personUploadBox');
+        const personFileInput = document.getElementById('personFileInput');
+        const personMaterialBox = document.getElementById('personMaterialBox');
+        const sceneUploadBox = document.getElementById('sceneUploadBox');
+        const sceneFileInput = document.getElementById('sceneFileInput');
+        const sceneMaterialBox = document.getElementById('sceneMaterialBox');
+
+        personUploadBox.addEventListener('click', () => personFileInput.click());
+        personUploadBox.addEventListener('dragover', e => { e.preventDefault(); personUploadBox.classList.add('active'); });
+        personUploadBox.addEventListener('dragleave', () => personUploadBox.classList.remove('active'));
+        personUploadBox.addEventListener('drop', handlePersonDrop);
+
+        sceneUploadBox.addEventListener('click', () => sceneFileInput.click());
+        sceneUploadBox.addEventListener('dragover', e => { e.preventDefault(); sceneUploadBox.classList.add('active'); });
+        sceneUploadBox.addEventListener('dragleave', () => sceneUploadBox.classList.remove('active'));
+        sceneUploadBox.addEventListener('drop', handleSceneDrop);
+
+        personFileInput.addEventListener('change', handlePersonFileSelect);
+        sceneFileInput.addEventListener('change', handleSceneFileSelect);
+
+        function handlePersonDrop(e) {
+            e.preventDefault();
+            personUploadBox.classList.remove('active');
+            const files = e.dataTransfer.files;
+            processFiles(files, 'person');
+        }
+
+        function handleSceneDrop(e) {
+            e.preventDefault();
+            sceneUploadBox.classList.remove('active');
+            const files = e.dataTransfer.files;
+            processFiles(files, 'scene');
+        }
+
+        function handlePersonFileSelect(e) {
+            const files = e.target.files;
+            processFiles(files, 'person');
+        }
+
+        function handleSceneFileSelect(e) {
+            const files = e.target.files;
+            processFiles(files, 'scene');
+        }
+
+        function processFiles(files, type) {
+            const materialBox = type === 'person' ? personMaterialBox : sceneMaterialBox;
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                if (!file.type.startsWith('image/')) continue;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const card = document.createElement('div');
+                    card.className = 'material-card border rounded-lg p-2 text-center cursor-pointer draggable relative';
+                    card.draggable = true;
+                    card.dataset.type = type;
+                    card.dataset.name = file.name.replace(/\.[^/.]+$/, '');
+                    card.innerHTML = `
+                        <button class="delete-material-btn absolute top-1 right-1 text-red-500 hover:text-red-700 text-xs bg-white/80 rounded" title="删除此素材"><i class="fa fa-times"></i></button>
+                        <div class="w-full h-28 rounded mb-2 overflow-hidden">
+                            <img src="${e.target.result}" class="w-full h-full object-cover" />
+                        </div>
+                        <p class="text-xs truncate">${file.name.replace(/\.[^/.]+$/, '')}</p>
+                    `;
+                    card.addEventListener('dragstart', (e) => {
+                        const matInfo = { name: card.dataset.name, type: card.dataset.type, src: e.target.querySelector('img')?.src };
+                        e.dataTransfer.setData('material', JSON.stringify(matInfo));
+                    });
+                    card.querySelector('.delete-material-btn').addEventListener('click',(e)=>{
+                        e.stopPropagation();
+                        if(!confirm(`确定要删除素材「${card.dataset.name}」吗？`)) return;
+                        card.remove();
+                    });
+                    materialBox.appendChild(card);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // ========== 导出完整剧本功能 ==========
+        document.querySelector('button:has(.fa-download)').addEventListener('click', exportFullScript);
+
+        function exportFullScript() {
+            let exportText = '';
+            for (const [key, scene] of Object.entries(sceneAllData)) {
+                exportText += `${scene.title}\n`;
+                exportText += '='.repeat(40) + '\n';
+                scene.shots.forEach((shot, index) => {
+                    exportText += `镜号${shot.id} ${shot.scene}\n`;
+                    exportText += `${shot.content}\n`;
+                    if (shot.dialog) exportText += `${shot.dialog}\n`;
+                    exportText += `${shot.time} ${shot.camera || '固定镜头'}\n\n`;
+                });
+                exportText += '\n';
+            }
+
+            const blob = new Blob([exportText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = '短剧剧本_完整分镜.txt';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            alert('剧本导出成功！已保存为 TXT 文件。');
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTable();
+            initMaterialDelete();
+            loadRolesFromApi(); // 从后端加载角色数据（先加载数据再初始化选择）
+            const savedConfig = localStorage.getItem('jimeng_api_config');
+            if (savedConfig) {
+                const config = JSON.parse(savedConfig);
+                document.getElementById('apiHost').value = config.host || '';
+                document.getElementById('apiKey').value = config.key || '';
+                document.getElementById('aiModelSelect').value = config.model || 'short_video';
+            }
+            
+            // 绑定任务队列点击事件
+            bindTaskQueueClick();
+        });
+        
+        // 绑定任务队列点击事件
+        function bindTaskQueueClick() {
+            const queue = document.getElementById('aiTaskQueue');
+            queue.addEventListener('click', (e) => {
+                const playBtn = e.target.closest('.video-play-btn');
+                if (playBtn) {
+                    const taskItem = playBtn.closest('[data-status="completed"]');
+                    if (taskItem && taskItem.dataset.videoUrl) {
+                        const videoUrl = taskItem.dataset.videoUrl;
+                        const videoName = taskItem.querySelector('span').textContent;
+                        showVideoPreview(videoUrl, videoName);
+                    }
+                }
+            });
+        }
+
+        // 从后端API加载角色数据
+        async function loadRolesFromApi() {
+            try {
+                const res = await fetch('http://localhost:3000/api/roles');
+                const data = await res.json();
+                
+                if (data.success && data.data.length > 0) {
+                    renderRoleCards(data.data);
+                }
+            } catch (err) {
+                console.error('加载角色数据失败:', err);
+                document.getElementById('roleLoading').innerHTML = `
+                    <i class="fa fa-exclamation-circle text-gray-400"></i>
+                    <p class="mt-2 text-gray-400">无法连接角色数据</p>
+                `;
+            }
+        }
+
+        // 渲染角色卡片
+        function renderRoleCards(roles) {
+            const container = document.getElementById('roleCardWrap');
+            container.innerHTML = roles.map(role => {
+                const bgColors = ['bg-blueLight', 'bg-gray-50', 'bg-gray-50', 'bg-amber-50', 'bg-green-50', 'bg-pink-50'];
+                const idx = roles.findIndex(r => r.code === role.code);
+                const bgClass = bgColors[idx % bgColors.length];
+                
+                return `
+                    <div class="role-card border rounded-lg p-3 ${bgClass}" data-role-id="${role.id}">
+                        <div class="flex gap-3 items-center">
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg text-white overflow-hidden" style="background: ${role.bgColor || '#1976D2'}">
+                                ${role.avatar ? '<img src="http://localhost:3000' + role.avatar + '" class="w-full h-full object-cover">' : role.code}
+                            </div>
+                            <div class="flex-1">
+                                <p class="font-medium">${role.name}</p>
+                                <p class="text-xs text-gray-600">${role.desc}</p>
+                                ${role.details && role.details.age ? `<p class="text-xs text-gray-400 mt-1">${role.details.age} | ${role.details.gender || '未设置'}</p>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // 重新初始化角色卡片选择
+            initRoleCardSelection();
+        }
+    </script>
+</body>
+</html>

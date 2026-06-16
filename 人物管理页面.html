@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>角色人物管理 - 短剧分镜工作台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1677ff',
+                        blueBook: '#1976D2',
+                        blueLight: '#E3F2FD',
+                        dreamAi: '#FF7D00',
+                        dreamLight: '#FFF3E0',
+                        dark: '#1D2939',
+                        graySoft: '#F9FAFB',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+
+        .role-card {
+            border-left: 4px solid #1976D2;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .role-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(25, 118, 210, 0.15);
+        }
+        .role-card.active {
+            background: #E3F2FD !important;
+            box-shadow: 0 12px 30px rgba(25, 118, 210, 0.2) !important;
+        }
+
+        .avatar-upload {
+            border: 2px dashed #d0d5dd;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .avatar-upload:hover {
+            border-color: #1976D2;
+            background: #E3F2FD;
+        }
+        .avatar-upload.has-image {
+            border-style: solid;
+            border-color: #1976D2;
+        }
+
+        .trait-tag {
+            transition: all 0.15s ease;
+        }
+        .trait-tag:hover {
+            background: #ef4444;
+            color: white;
+        }
+
+        .modal-overlay {
+            backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="bg-graySoft min-h-screen font-sans text-dark">
+    <!-- 顶部导航 -->
+    <header class="bg-gradient-to-r from-blueBook to-primary text-white px-6 py-4 shadow-lg">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i class="fa fa-users text-3xl"></i>
+                <div>
+                    <h1 class="text-xl font-bold">角色人物管理</h1>
+                    <p class="text-xs opacity-80">双击角色卡片可详细编辑资料 | 支持上传人物模型图片</p>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="loadRoles()" class="bg-white text-blueBook px-4 py-2 rounded-lg font-medium hover:bg-blueLight">
+                    <i class="fa fa-refresh mr-1"></i>刷新数据
+                </button>
+                <a href="http://localhost:3000/" class="bg-white text-blueBook px-4 py-2 rounded-lg font-medium hover:bg-blueLight">
+                    <i class="fa fa-arrow-left mr-1"></i>返回工作台
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="p-6 max-w-6xl mx-auto">
+        <!-- 角色列表 -->
+        <section class="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="font-bold text-lg text-blueBook flex items-center gap-2">
+                    <i class="fa fa-list"></i> 角色列表（双击编辑）
+                </h2>
+                <button onclick="openAddModal()" class="bg-blueBook text-white px-4 py-2 rounded-lg font-medium hover:bg-primary">
+                    <i class="fa fa-plus mr-1"></i>新增角色
+                </button>
+            </div>
+            
+            <div id="roleList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- 角色卡片将通过JS动态渲染 -->
+            </div>
+            
+            <div id="emptyTip" class="hidden text-center py-12 text-gray-400">
+                <i class="fa fa-user-times text-4xl mb-3"></i>
+                <p>暂无角色数据，请点击"新增角色"添加</p>
+            </div>
+        </section>
+
+        <!-- API状态提示 -->
+        <section class="bg-white rounded-xl shadow-lg p-4">
+            <div class="flex items-center gap-3">
+                <i class="fa fa-server text-blueBook"></i>
+                <span class="text-sm">后端服务地址：</span>
+                <code class="bg-gray-100 px-2 py-1 rounded text-sm">http://localhost:3000</code>
+                <span id="apiStatus" class="text-sm text-gray-400">
+                    <i class="fa fa-circle text-gray-300"></i> 未连接
+                </span>
+            </div>
+        </section>
+    </main>
+
+    <!-- 角色详细编辑弹窗 -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 modal-overlay">
+        <div class="bg-white w-[680px] max-h-[90vh] overflow-y-auto rounded-xl shadow-2xl p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg text-blueBook flex items-center gap-2">
+                    <i class="fa fa-edit"></i> <span id="modalTitle">编辑角色资料</span>
+                </h3>
+                <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-600 text-xl">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+
+            <!-- 头像上传区 -->
+            <div class="mb-6">
+                <label class="text-sm text-gray-500 mb-2 block">角色头像/人物模型图片</label>
+                <div class="flex gap-4 items-start">
+                    <div id="avatarPreview" class="avatar-upload w-24 h-24 rounded-full flex items-center justify-center bg-gray-100 overflow-hidden" onclick="triggerAvatarUpload()">
+                        <div id="avatarPlaceholder" class="text-center">
+                            <i class="fa fa-camera text-2xl text-gray-400"></i>
+                            <p class="text-xs text-gray-400 mt-1">点击上传</p>
+                        </div>
+                        <img id="avatarImg" class="hidden w-full h-full object-cover" />
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-xs text-gray-400 mb-2">支持 JPG、PNG、GIF、WEBP 格式，最大 5MB</p>
+                        <input type="file" id="avatarInput" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)">
+                        <button onclick="triggerAvatarUpload()" class="text-sm bg-gray-100 text-gray-600 px-3 py-1.5 rounded hover:bg-gray-200">
+                            <i class="fa fa-upload mr-1"></i>选择图片
+                        </button>
+                        <button onclick="clearAvatar()" class="text-sm text-red-500 px-3 py-1.5 rounded hover:bg-red-50 ml-2">
+                            <i class="fa fa-trash-o mr-1"></i>清除
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 基础信息 -->
+            <div class="grid grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="text-sm text-gray-500">角色标识</label>
+                    <input id="editCode" class="w-full border rounded-lg p-2 mt-1" placeholder="如 A、B、C" maxlength="2">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-500">角色名称</label>
+                    <input id="editName" class="w-full border rounded-lg p-2 mt-1" placeholder="角色全名">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-500">背景颜色</label>
+                    <input id="editBgColor" type="color" class="w-full h-10 border rounded-lg mt-1 cursor-pointer" value="#1976D2">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-sm text-gray-500">角色简介</label>
+                <textarea id="editDesc" class="w-full border rounded-lg p-2 mt-1 h-20 resize-none" placeholder="简短描述角色定位"></textarea>
+            </div>
+
+            <!-- 详细信息 -->
+            <div class="border-t pt-4 mb-4">
+                <h4 class="font-medium text-gray-700 mb-3 flex items-center gap-2">
+                    <i class="fa fa-info-circle text-blueBook"></i> 详细资料
+                </h4>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="text-sm text-gray-500">年龄</label>
+                        <input id="editAge" class="w-full border rounded-lg p-2 mt-1" placeholder="如 35岁">
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-500">性别</label>
+                        <select id="editGender" class="w-full border rounded-lg p-2 mt-1">
+                            <option value="">未设置</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="text-sm text-gray-500">性格特点</label>
+                    <textarea id="editPersonality" class="w-full border rounded-lg p-2 mt-1 h-16 resize-none" placeholder="描述人物性格"></textarea>
+                </div>
+                <div class="mb-4">
+                    <label class="text-sm text-gray-500">背景故事</label>
+                    <textarea id="editBackground" class="w-full border rounded-lg p-2 mt-1 h-20 resize-none" placeholder="角色的身份背景"></textarea>
+                </div>
+                <div class="mb-4">
+                    <label class="text-sm text-gray-500 mb-2 block">人物标签（点击可删除）</label>
+                    <div id="traitsContainer" class="flex flex-wrap gap-2 mb-2">
+                        <!-- 标签动态渲染 -->
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="newTraitInput" class="border rounded-lg p-2 flex-1" placeholder="输入新标签">
+                        <button onclick="addTrait()" class="bg-blueBook text-white px-3 py-2 rounded-lg hover:bg-primary">
+                            <i class="fa fa-plus"></i> 添加
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="flex justify-between items-center pt-4 border-t">
+                <button onclick="deleteCurrentRole()" class="text-red-500 px-4 py-2 rounded-lg hover:bg-red-50">
+                    <i class="fa fa-trash-o mr-1"></i>删除此角色
+                </button>
+                <div class="flex gap-3">
+                    <button onclick="closeEditModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50">取消</button>
+                    <button onclick="saveRole()" class="px-6 py-2 bg-blueBook text-white rounded-lg font-medium hover:bg-primary">
+                        <i class="fa fa-save mr-1"></i>保存修改
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增角色弹窗 -->
+    <div id="addModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 modal-overlay">
+        <div class="bg-white w-[480px] rounded-xl shadow-2xl p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg text-blueBook">
+                    <i class="fa fa-plus"></i> 新增角色
+                </h3>
+                <button onclick="closeAddModal()" class="text-gray-400 hover:text-gray-600 text-xl">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div class="mb-4">
+                <label class="text-sm text-gray-500">角色标识（A/B/C/D/自定义）</label>
+                <input id="addCode" class="w-full border rounded-lg p-2 mt-1" placeholder="如 E、F" maxlength="2">
+            </div>
+            <div class="mb-4">
+                <label class="text-sm text-gray-500">角色名称</label>
+                <input id="addName" class="w-full border rounded-lg p-2 mt-1" placeholder="角色全名">
+            </div>
+            <div class="mb-4">
+                <label class="text-sm text-gray-500">角色简介</label>
+                <textarea id="addDesc" class="w-full border rounded-lg p-2 h-20 resize-none mt-1" placeholder="描述人物性格、身份、定位"></textarea>
+            </div>
+            <div class="flex justify-end gap-3 mt-4">
+                <button onclick="closeAddModal()" class="px-4 py-2 border rounded-lg hover:bg-gray-50">取消</button>
+                <button onclick="createRole()" class="px-4 py-2 bg-blueBook text-white rounded-lg hover:bg-primary">保存角色</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API基础地址
+        const API_BASE = 'http://localhost:3000';
+        
+        // 当前编辑的角色
+        let currentEditRole = null;
+        let currentTraits = [];
+
+        // ========== 初始化 ==========
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadRoles();
+            checkApiStatus();
+        });
+
+        // 检查API连接状态
+        async function checkApiStatus() {
+            const statusEl = document.getElementById('apiStatus');
+            try {
+                const res = await fetch(`${API_BASE}/api/roles`);
+                if (res.ok) {
+                    statusEl.innerHTML = '<i class="fa fa-circle text-green-500"></i> 已连接';
+                    statusEl.className = 'text-sm text-green-500';
+                } else {
+                    statusEl.innerHTML = '<i class="fa fa-circle text-red-500"></i> 连接失败';
+                    statusEl.className = 'text-sm text-red-500';
+                }
+            } catch (err) {
+                statusEl.innerHTML = '<i class="fa fa-circle text-red-500"></i> 服务未启动';
+                statusEl.className = 'text-sm text-red-500';
+            }
+        }
+
+        // ========== 角色列表渲染 ==========
+
+        async function loadRoles() {
+            try {
+                const res = await fetch(`${API_BASE}/api/roles`);
+                const data = await res.json();
+                
+                if (data.success && data.data.length > 0) {
+                    renderRoleList(data.data);
+                    document.getElementById('emptyTip').classList.add('hidden');
+                } else {
+                    document.getElementById('roleList').innerHTML = '';
+                    document.getElementById('emptyTip').classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('加载角色失败:', err);
+                alert('无法连接后端服务，请确保后端已启动（运行 npm start）');
+            }
+        }
+
+        function renderRoleList(roles) {
+            const container = document.getElementById('roleList');
+            container.innerHTML = roles.map(role => `
+                <div class="role-card border rounded-lg p-4 bg-gray-50" 
+                     data-id="${role.id}"
+                     ondblclick="openEditModal('${role.id}')"
+                     onclick="selectRoleCard('${role.id}')">
+                    <div class="flex gap-3 items-center">
+                        <div class="w-14 h-14 rounded-full flex items-center justify-center font-bold text-xl text-white overflow-hidden" 
+                             style="background: ${role.bgColor || '#1976D2'}">
+                            ${role.avatar 
+                                ? `<img src="${API_BASE}${role.avatar}" class="w-full h-full object-cover">` 
+                                : role.code}
+                        </div>
+                        <div class="flex-1">
+                            <p class="font-medium text-base">${role.name}</p>
+                            <p class="text-xs text-gray-600 mt-1">${role.desc}</p>
+                            ${role.details && role.details.traits && role.details.traits.length > 0 
+                                ? `<div class="flex flex-wrap gap-1 mt-2">
+                                    ${role.details.traits.slice(0, 3).map(t => 
+                                        `<span class="bg-blueLight text-blueBook text-xs px-2 py-0.5 rounded">${t}</span>`
+                                    ).join('')}
+                                   </div>` 
+                                : ''}
+                        </div>
+                        <div class="text-gray-400">
+                            <i class="fa fa-chevron-right"></i>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectRoleCard(id) {
+            document.querySelectorAll('.role-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            document.querySelector(`.role-card[data-id="${id}"]`).classList.add('active');
+        }
+
+        // ========== 编辑弹窗 ==========
+
+        async function openEditModal(id) {
+            try {
+                const res = await fetch(`${API_BASE}/api/roles/${id}`);
+                const data = await res.json();
+                
+                if (data.success) {
+                    currentEditRole = data.data;
+                    currentTraits = currentEditRole.details?.traits || [];
+                    
+                    // 填充表单
+                    document.getElementById('modalTitle').textContent = `编辑角色：${currentEditRole.name}`;
+                    document.getElementById('editCode').value = currentEditRole.code;
+                    document.getElementById('editName').value = currentEditRole.name;
+                    document.getElementById('editDesc').value = currentEditRole.desc;
+                    document.getElementById('editBgColor').value = currentEditRole.bgColor || '#1976D2';
+                    
+                    // 详细信息
+                    document.getElementById('editAge').value = currentEditRole.details?.age || '';
+                    document.getElementById('editGender').value = currentEditRole.details?.gender || '';
+                    document.getElementById('editPersonality').value = currentEditRole.details?.personality || '';
+                    document.getElementById('editBackground').value = currentEditRole.details?.background || '';
+                    
+                    // 头像
+                    if (currentEditRole.avatar) {
+                        document.getElementById('avatarImg').src = `${API_BASE}${currentEditRole.avatar}`;
+                        document.getElementById('avatarImg').classList.remove('hidden');
+                        document.getElementById('avatarPlaceholder').classList.add('hidden');
+                        document.getElementById('avatarPreview').classList.add('has-image');
+                    } else {
+                        clearAvatarUI();
+                    }
+                    
+                    // 渲染标签
+                    renderTraits();
+                    
+                    // 显示弹窗
+                    document.getElementById('editModal').classList.remove('hidden');
+                    document.getElementById('editModal').classList.add('flex');
+                }
+            } catch (err) {
+                console.error('获取角色详情失败:', err);
+                alert('无法获取角色详情');
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+            document.getElementById('editModal').classList.remove('flex');
+            currentEditRole = null;
+            currentTraits = [];
+        }
+
+        // ========== 新增弹窗 ==========
+
+        function openAddModal() {
+            document.getElementById('addCode').value = '';
+            document.getElementById('addName').value = '';
+            document.getElementById('addDesc').value = '';
+            document.getElementById('addModal').classList.remove('hidden');
+            document.getElementById('addModal').classList.add('flex');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+            document.getElementById('addModal').classList.remove('flex');
+        }
+
+        // ========== 头像上传 ==========
+
+        function triggerAvatarUpload() {
+            document.getElementById('avatarInput').click();
+        }
+
+        async function handleAvatarUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // 验证文件类型
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+            if (!allowedTypes.includes(file.type)) {
+                alert('只支持 JPG、PNG、GIF、WEBP 格式的图片');
+                return;
+            }
+
+            // 验证文件大小
+            if (file.size > 5 * 1024 * 1024) {
+                alert('图片大小不能超过 5MB');
+                return;
+            }
+
+            // 本地预览
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('avatarImg').src = e.target.result;
+                document.getElementById('avatarImg').classList.remove('hidden');
+                document.getElementById('avatarPlaceholder').classList.add('hidden');
+                document.getElementById('avatarPreview').classList.add('has-image');
+            };
+            reader.readAsDataURL(file);
+
+            // 上传到服务器
+            if (currentEditRole) {
+                const formData = new FormData();
+                formData.append('avatar', file);
+
+                try {
+                    const res = await fetch(`${API_BASE}/api/roles/${currentEditRole.id}/avatar`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        currentEditRole.avatar = data.data.url;
+                        console.log('头像上传成功');
+                    }
+                } catch (err) {
+                    console.error('头像上传失败:', err);
+                }
+            }
+        }
+
+        function clearAvatar() {
+            if (currentEditRole) {
+                currentEditRole.avatar = null;
+            }
+            clearAvatarUI();
+        }
+
+        function clearAvatarUI() {
+            document.getElementById('avatarImg').classList.add('hidden');
+            document.getElementById('avatarPlaceholder').classList.remove('hidden');
+            document.getElementById('avatarPreview').classList.remove('has-image');
+            document.getElementById('avatarInput').value = '';
+        }
+
+        // ========== 标签管理 ==========
+
+        function renderTraits() {
+            const container = document.getElementById('traitsContainer');
+            container.innerHTML = currentTraits.map(trait => 
+                `<span class="trait-tag bg-blueLight text-blueBook text-sm px-3 py-1 rounded-full cursor-pointer" 
+                       onclick="removeTrait('${trait}')">
+                    ${trait} <i class="fa fa-times ml-1"></i>
+                </span>`
+            ).join('');
+        }
+
+        function addTrait() {
+            const input = document.getElementById('newTraitInput');
+            const trait = input.value.trim();
+            if (trait && !currentTraits.includes(trait)) {
+                currentTraits.push(trait);
+                renderTraits();
+                input.value = '';
+            }
+        }
+
+        function removeTrait(trait) {
+            currentTraits = currentTraits.filter(t => t !== trait);
+            renderTraits();
+        }
+
+        // ========== 保存角色 ==========
+
+        async function saveRole() {
+            if (!currentEditRole) return;
+
+            const code = document.getElementById('editCode').value.trim().toUpperCase();
+            const name = document.getElementById('editName').value.trim();
+            const desc = document.getElementById('editDesc').value.trim();
+            const bgColor = document.getElementById('editBgColor').value;
+
+            if (!code || !name || !desc) {
+                alert('角色标识、名称、简介不能为空！');
+                return;
+            }
+
+            const details = {
+                age: document.getElementById('editAge').value.trim(),
+                gender: document.getElementById('editGender').value,
+                personality: document.getElementById('editPersonality').value.trim(),
+                background: document.getElementById('editBackground').value.trim(),
+                traits: currentTraits
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/api/roles/${currentEditRole.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code,
+                        name,
+                        desc,
+                        bgColor,
+                        details,
+                        avatar: currentEditRole.avatar
+                    })
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert('角色保存成功！');
+                    closeEditModal();
+                    loadRoles();
+                } else {
+                    alert('保存失败：' + data.message);
+                }
+            } catch (err) {
+                console.error('保存角色失败:', err);
+                alert('保存失败，请检查后端连接');
+            }
+        }
+
+        async function createRole() {
+            const code = document.getElementById('addCode').value.trim().toUpperCase();
+            const name = document.getElementById('addName').value.trim();
+            const desc = document.getElementById('addDesc').value.trim();
+
+            if (!code || !name || !desc) {
+                alert('角色标识、名称、简介不能为空！');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/roles`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, name, desc })
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert('角色添加成功！');
+                    closeAddModal();
+                    loadRoles();
+                } else {
+                    alert('添加失败：' + data.message);
+                }
+            } catch (err) {
+                console.error('添加角色失败:', err);
+                alert('添加失败，请检查后端连接');
+            }
+        }
+
+        async function deleteCurrentRole() {
+            if (!currentEditRole) return;
+            if (!confirm(`确定要删除角色"${currentEditRole.name}"吗？此操作不可恢复！`)) return;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/roles/${currentEditRole.id}`, {
+                    method: 'DELETE'
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert('角色已删除！');
+                    closeEditModal();
+                    loadRoles();
+                } else {
+                    alert('删除失败：' + data.message);
+                }
+            } catch (err) {
+                console.error('删除角色失败:', err);
+                alert('删除失败，请检查后端连接');
+            }
+        }
+    </script>
+</body>
+</html>
